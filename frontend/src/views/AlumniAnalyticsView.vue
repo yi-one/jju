@@ -13,6 +13,9 @@
         <el-button class="ghost-btn" size="small" :icon="Back" @click="router.push('/analytics')">
           返回数据大屏
         </el-button>
+        <el-button class="ghost-btn" size="small" :icon="DataLine" @click="router.push('/analytics/algorithm')">
+          算法演示
+        </el-button>
         <el-select v-model="grade" size="small" class="grade-select" @change="load">
           <el-option v-for="item in gradeOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
@@ -129,7 +132,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
-import { Back, FullScreen, Refresh } from '@element-plus/icons-vue'
+import { Back, DataLine, FullScreen, Refresh } from '@element-plus/icons-vue'
 import { getAlumniDashboard } from '@/api/alumni'
 
 const router = useRouter()

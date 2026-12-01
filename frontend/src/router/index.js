@@ -38,6 +38,12 @@ const routes = [
         meta: { roles: ['student', 'enterprise', 'admin'], title: '往届就业分析' },
       },
       {
+        path: 'analytics/algorithm',
+        name: 'data-mining',
+        component: () => import('@/views/DataMiningView.vue'),
+        meta: { roles: ['student', 'enterprise', 'admin'], title: '数据挖掘算法演示' },
+      },
+      {
         path: 'student/home',
         name: 'student-home',
         component: () => import('@/views/StudentHome.vue'),

@@ -66,7 +66,7 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const version = 'V5'
+const version = 'V6'
 const roleName = computed(() => userStore.roleName || '访客')
 const displayName = computed(() => userStore.displayName || userStore.user?.username || '')
 const unread = ref(0)
@@ -77,6 +77,7 @@ const MENU_BY_ROLE = {
     { path: '/student/home', label: '我的首页', icon: 'HomeFilled' },
     { path: '/analytics', label: '数据大屏', icon: 'DataAnalysis' },
     { path: '/analytics/alumni', label: '往届就业', icon: 'TrendCharts' },
+    { path: '/analytics/algorithm', label: '算法演示', icon: 'DataLine' },
     { path: '/jobs', label: '岗位浏览', icon: 'Briefcase' },
     { path: '/student/favorites', label: '我的收藏', icon: 'Star' },
     { path: '/student/applications', label: '我的投递', icon: 'Tickets' },
@@ -88,6 +89,7 @@ const MENU_BY_ROLE = {
     { path: '/enterprise/home', label: '企业首页', icon: 'HomeFilled' },
     { path: '/analytics', label: '数据大屏', icon: 'DataAnalysis' },
     { path: '/analytics/alumni', label: '往届就业', icon: 'TrendCharts' },
+    { path: '/analytics/algorithm', label: '算法演示', icon: 'DataLine' },
     { path: '/enterprise/profile', label: '企业资料', icon: 'OfficeBuilding' },
     { path: '/enterprise/jobs', label: '岗位管理', icon: 'Briefcase' },
     { path: '/enterprise/applications', label: '投递处理', icon: 'Tickets' },
@@ -98,6 +100,7 @@ const MENU_BY_ROLE = {
     { path: '/admin/home', label: '管理首页', icon: 'HomeFilled' },
     { path: '/analytics', label: '数据大屏', icon: 'DataAnalysis' },
     { path: '/analytics/alumni', label: '往届就业', icon: 'TrendCharts' },
+    { path: '/analytics/algorithm', label: '算法演示', icon: 'DataLine' },
     { path: '/admin/enterprises', label: '企业审核', icon: 'Checked' },
     { path: '/admin/jobs', label: '岗位审核', icon: 'DocumentChecked' },
     { path: '/admin/users', label: '用户管理', icon: 'User' },

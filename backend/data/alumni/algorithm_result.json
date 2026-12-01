@@ -1,0 +1,5682 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01 23:33:19",
+    "source_file": "clean_alumni_employment.csv",
+    "source_rows": 1800,
+    "data_note": "模拟构造，仅用于课程演示；不含真实学生身份信息",
+    "python_version": "3.13.18",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "duration_seconds": 1.43,
+    "random_state": 42
+  },
+  "overview": {
+    "title": "数据挖掘算法演示",
+    "version": "V6",
+    "sample_size": 1800,
+    "grade_span": [
+      2021,
+      2025
+    ],
+    "major_count": 6,
+    "feature_count": 8,
+    "clusters": 3,
+    "silhouette": 0.7284,
+    "primary_task": "薪资档位三分类",
+    "best_model": "逻辑回归",
+    "best_accuracy": 0.4315,
+    "best_f1_macro": 0.4107,
+    "status_baseline": 0.5456,
+    "status_best_model": "逻辑回归",
+    "status_best_accuracy": 0.209,
+    "status_best_f1": 0.2001,
+    "rule_count": 33,
+    "libraries": [
+      {
+        "name": "pandas",
+        "version": "3.1.2"
+      },
+      {
+        "name": "numpy",
+        "version": "2.5.5"
+      },
+      {
+        "name": "scikit-learn",
+        "version": "1.9.1"
+      }
+    ],
+    "feature_catalog": [
+      {
+        "name": "grade",
+        "label": "届别",
+        "type": "数值",
+        "handling": "数值化（2021–2025），分类时标准化",
+        "usage": "趋势对比 / 分类特征"
+      },
+      {
+        "name": "major",
+        "label": "专业",
+        "type": "类别（6 类）",
+        "handling": "One-Hot 编码",
+        "usage": "聚类 / 分类特征"
+      },
+      {
+        "name": "region",
+        "label": "就业地区",
+        "type": "类别（4 类）",
+        "handling": "One-Hot 编码，聚类时权重 0.4",
+        "usage": "聚类 / 薪资档位任务"
+      },
+      {
+        "name": "industry",
+        "label": "就业行业",
+        "type": "类别（5 类）",
+        "handling": "One-Hot 编码，聚类时权重 0.3；未就业记为「未就业」",
+        "usage": "聚类 / 薪资档位任务 / 关联规则"
+      },
+      {
+        "name": "salary_month",
+        "label": "月薪",
+        "type": "数值",
+        "handling": "聚类时未就业记 0 并标准化；档位任务按三分位分箱",
+        "usage": "聚类 / 分类标签 / EDA"
+      },
+      {
+        "name": "major_relevant",
+        "label": "专业对口程度",
+        "type": "有序类别",
+        "handling": "有序编码 low=0 / partial=1 / high=2；未就业记 0",
+        "usage": "聚类 / 薪资档位任务 / 关联规则"
+      },
+      {
+        "name": "employment_status",
+        "label": "就业状态",
+        "type": "类别（4 类）",
+        "handling": "分类标签；聚类时仅提取「是否升学」标记参与分群",
+        "usage": "分类标签 / 聚类分群 / EDA"
+      },
+      {
+        "name": "study_target",
+        "label": "升学层次",
+        "type": "类别",
+        "handling": "仅升学样本有值，存在标签泄漏，不进入模型",
+        "usage": "画像描述（不入模）"
+      }
+    ],
+    "excluded_fields": [
+      {
+        "name": "student_code",
+        "reason": "学号仅作唯一标识，与就业结果无因果关系，入模会引入噪声"
+      },
+      {
+        "name": "study_target",
+        "reason": "仅升学样本有值，直接入模等于泄漏目标变量，故仅作画像描述"
+      },
+      {
+        "name": "job_title / city",
+        "reason": "高基数文本字段（岗位名、城市），教学级模型不做目标编码，留给文本分析环节"
+      },
+      {
+        "name": "industry / region / salary_month",
+        "reason": "属于就业结果侧字段，不进入就业状态分类，避免标签泄漏；仅在薪资档位任务与聚类中使用"
+      }
+    ],
+    "pipeline": [
+      {
+        "key": "collect",
+        "title": "数据采集",
+        "detail": "V5 往届明细 CSV（1,800 条）"
+      },
+      {
+        "key": "clean",
+        "title": "数据清洗",
+        "detail": "去重、缺失、异常与格式统一（V5 完成）"
+      },
+      {
+        "key": "eda",
+        "title": "EDA",
+        "detail": "描述统计、分组对比、相关矩阵"
+      },
+      {
+        "key": "feature",
+        "title": "特征工程",
+        "detail": "编码、标准化、分箱、剔除缺失"
+      },
+      {
+        "key": "model",
+        "title": "建模",
+        "detail": "K-Means 画像 + 三分类器对比"
+      },
+      {
+        "key": "evaluate",
+        "title": "评估",
+        "detail": "轮廓系数、交叉验证、混淆矩阵"
+      },
+      {
+        "key": "visual",
+        "title": "可视化",
+        "detail": "结果 JSON → 页面图表"
+      }
+    ],
+    "data_note": "模拟构造，仅用于课程演示；不含真实学生身份信息"
+  },
+  "features": {
+    "sample_size": 1800,
+    "numeric_summary": [
+      {
+        "name": "salary_month",
+        "label": "月薪（签约就业者）",
+        "unit": "元",
+        "count": 982,
+        "mean": 6543.6,
+        "std": 1161.0,
+        "min": 4500.0,
+        "q1": 5700.0,
+        "median": 6500.0,
+        "q3": 7300.0,
+        "max": 10000.0
+      },
+      {
+        "name": "grade",
+        "label": "届别",
+        "unit": "届",
+        "count": 1800,
+        "mean": 2023.0,
+        "std": 1.4,
+        "min": 2021.0,
+        "q1": 2022.0,
+        "median": 2023.0,
+        "q3": 2024.0,
+        "max": 2025.0
+      }
+    ],
+    "status_distribution": [
+      {
+        "key": "employed",
+        "name": "签约就业",
+        "count": 982,
+        "ratio": 54.6
+      },
+      {
+        "key": "further_study",
+        "name": "升学",
+        "count": 418,
+        "ratio": 23.2
+      },
+      {
+        "key": "flexible",
+        "name": "灵活就业",
+        "count": 102,
+        "ratio": 5.7
+      },
+      {
+        "key": "unemployed",
+        "name": "未落实",
+        "count": 298,
+        "ratio": 16.6
+      }
+    ],
+    "grade_status": {
+      "grades": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "series": [
+        {
+          "key": "employed",
+          "name": "签约就业",
+          "data": [
+            219,
+            198,
+            195,
+            189,
+            181
+          ]
+        },
+        {
+          "key": "further_study",
+          "name": "升学",
+          "data": [
+            64,
+            75,
+            82,
+            93,
+            104
+          ]
+        },
+        {
+          "key": "flexible",
+          "name": "灵活就业",
+          "data": [
+            18,
+            18,
+            18,
+            24,
+            24
+          ]
+        },
+        {
+          "key": "unemployed",
+          "name": "未落实",
+          "data": [
+            59,
+            69,
+            65,
+            54,
+            51
+          ]
+        }
+      ]
+    },
+    "major_employment": [
+      {
+        "major": "人工智能",
+        "sample": 300,
+        "placement_rate": 84.7,
+        "employment_rate": 52.3,
+        "study_rate": 26.7,
+        "relevance_rate": 77.1,
+        "avg_salary": 7074.0
+      },
+      {
+        "major": "数据科学与大数据技术",
+        "sample": 300,
+        "placement_rate": 84.7,
+        "employment_rate": 53.3,
+        "study_rate": 25.7,
+        "relevance_rate": 82.5,
+        "avg_salary": 6876.0
+      },
+      {
+        "major": "计算机科学与技术",
+        "sample": 300,
+        "placement_rate": 83.7,
+        "employment_rate": 54.3,
+        "study_rate": 23.7,
+        "relevance_rate": 78.5,
+        "avg_salary": 6685.0
+      },
+      {
+        "major": "软件工程",
+        "sample": 300,
+        "placement_rate": 83.7,
+        "employment_rate": 55.7,
+        "study_rate": 22.3,
+        "relevance_rate": 77.2,
+        "avg_salary": 6777.0
+      },
+      {
+        "major": "信息管理与信息系统",
+        "sample": 300,
+        "placement_rate": 82.7,
+        "employment_rate": 56.0,
+        "study_rate": 21.0,
+        "relevance_rate": 72.6,
+        "avg_salary": 5881.0
+      },
+      {
+        "major": "网络工程",
+        "sample": 300,
+        "placement_rate": 81.3,
+        "employment_rate": 55.7,
+        "study_rate": 20.0,
+        "relevance_rate": 68.9,
+        "avg_salary": 6023.0
+      }
+    ],
+    "correlation": {
+      "variables": [
+        "届别",
+        "月薪",
+        "对口程度",
+        "专业落实率",
+        "是否升学"
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.22,
+          0.006,
+          0.0,
+          0.091
+        ],
+        [
+          0.22,
+          1.0,
+          0.045,
+          0.338,
+          null
+        ],
+        [
+          0.006,
+          0.045,
+          1.0,
+          0.109,
+          null
+        ],
+        [
+          0.0,
+          0.338,
+          0.109,
+          1.0,
+          0.053
+        ],
+        [
+          0.091,
+          null,
+          null,
+          0.053,
+          1.0
+        ]
+      ],
+      "sample_note": "按成对完整样本计算；月薪仅签约就业者（n=982）有值"
+    },
+    "salary_histogram": {
+      "labels": [
+        "<4k",
+        "4–5k",
+        "5–6k",
+        "6–7k",
+        "7–8k",
+        "8–9k",
+        "9–10k",
+        "≥10k"
+      ],
+      "data": [
+        0,
+        98,
+        205,
+        322,
+        234,
+        106,
+        16,
+        1
+      ],
+      "note": "签约就业者月薪（元/月）"
+    }
+  },
+  "cluster": {
+    "sample_size": 1800,
+    "feature_columns": [
+      "薪资（标准化）",
+      "对口程度×0.6",
+      "升学标记×0.9",
+      "region_其他地区",
+      "region_未就业/未知",
+      "region_江西省内",
+      "region_珠三角",
+      "region_长三角",
+      "industry_IT 互联网",
+      "industry_其他",
+      "industry_制造业",
+      "industry_教育",
+      "industry_未就业",
+      "industry_金融"
+    ],
+    "k_selection": [
+      {
+        "k": 2,
+        "silhouette": 0.6898
+      },
+      {
+        "k": 3,
+        "silhouette": 0.7284
+      },
+      {
+        "k": 4,
+        "silhouette": 0.5018
+      },
+      {
+        "k": 5,
+        "silhouette": 0.4932
+      }
+    ],
+    "k": 3,
+    "silhouette": 0.7284,
+    "pca_explained": [
+      0.8321,
+      0.0673
+    ],
+    "clusters": [
+      {
+        "cluster": 0,
+        "size": 982,
+        "ratio": 54.6,
+        "employment_ratio": 100.0,
+        "flexible_ratio": 0.0,
+        "study_ratio": 0.0,
+        "unemployed_ratio": 0.0,
+        "avg_salary": 6544.0,
+        "median_salary": 6500.0,
+        "high_relevance_ratio": 76.1,
+        "province_ratio": 60.2,
+        "top_industry": "IT 互联网",
+        "top_industry_ratio": 58.0,
+        "top_region": "江西省内",
+        "label": "稳健就业型"
+      },
+      {
+        "cluster": 2,
+        "size": 400,
+        "ratio": 22.2,
+        "employment_ratio": 25.5,
+        "flexible_ratio": 25.5,
+        "study_ratio": 0.0,
+        "unemployed_ratio": 74.5,
+        "avg_salary": 0,
+        "median_salary": 0,
+        "high_relevance_ratio": 12.0,
+        "province_ratio": 12.0,
+        "top_industry": "其他",
+        "top_industry_ratio": 25.5,
+        "top_region": "江西省内",
+        "label": "待落实型"
+      },
+      {
+        "cluster": 1,
+        "size": 418,
+        "ratio": 23.2,
+        "employment_ratio": 0.0,
+        "flexible_ratio": 0.0,
+        "study_ratio": 100.0,
+        "unemployed_ratio": 0.0,
+        "avg_salary": 0,
+        "median_salary": 0,
+        "high_relevance_ratio": 0.0,
+        "province_ratio": 0.0,
+        "top_industry": "未就业",
+        "top_industry_ratio": 0,
+        "top_region": "未就业/未知",
+        "label": "升学深造型"
+      }
+    ],
+    "radar": {
+      "dimensions": [
+        "就业率",
+        "薪资水平",
+        "专业对口",
+        "留赣比例",
+        "升学比例"
+      ],
+      "series": [
+        {
+          "cluster": 0,
+          "label": "稳健就业型",
+          "values": [
+            100.0,
+            65.4,
+            76.1,
+            60.2,
+            0.0
+          ]
+        },
+        {
+          "cluster": 2,
+          "label": "待落实型",
+          "values": [
+            25.5,
+            0.0,
+            12.0,
+            12.0,
+            0.0
+          ]
+        },
+        {
+          "cluster": 1,
+          "label": "升学深造型",
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            100.0
+          ]
+        }
+      ]
+    },
+    "points": [
+      {
+        "x": 1.415,
+        "y": 0.108,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.782,
+        "y": 0.046,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.898,
+        "y": 0.002,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.091,
+        "y": 0.066,
+        "cluster": 0,
+        "salary": 7200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.592,
+        "y": -0.078,
+        "cluster": 0,
+        "salary": 5500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.23,
+        "y": 0.083,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.139,
+        "y": 0.076,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.185,
+        "y": 0.072,
+        "cluster": 0,
+        "salary": 7500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.238,
+        "y": 0.109,
+        "cluster": 0,
+        "salary": 7800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.623,
+        "y": -0.073,
+        "cluster": 0,
+        "salary": 5400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.35,
+        "y": 0.078,
+        "cluster": 0,
+        "salary": 7800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.429,
+        "y": 0.134,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.717,
+        "y": -0.097,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.095,
+        "y": 0.093,
+        "cluster": 0,
+        "salary": 7100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.344,
+        "y": 0.133,
+        "cluster": 0,
+        "salary": 7800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.239,
+        "y": 0.03,
+        "cluster": 0,
+        "salary": 7100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.851,
+        "y": -0.053,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.448,
+        "y": -0.17,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.24,
+        "y": 0.123,
+        "cluster": 0,
+        "salary": 7900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.333,
+        "y": -0.112,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.312,
+        "y": 0.157,
+        "cluster": 0,
+        "salary": 8000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.321,
+        "y": -0.138,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.01,
+        "y": 0.0,
+        "cluster": 0,
+        "salary": 6800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.47,
+        "y": 0.135,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.245,
+        "y": 0.092,
+        "cluster": 0,
+        "salary": 7500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.927,
+        "y": -0.008,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.737,
+        "y": -0.056,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.913,
+        "y": 0.008,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.277,
+        "y": 0.214,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.026,
+        "y": 0.074,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.451,
+        "y": -0.108,
+        "cluster": 0,
+        "salary": 5100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.396,
+        "y": -0.112,
+        "cluster": 0,
+        "salary": 4600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.857,
+        "y": 0.056,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.161,
+        "y": 0.055,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.728,
+        "y": -0.074,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.374,
+        "y": 0.082,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.05,
+        "y": 0.037,
+        "cluster": 0,
+        "salary": 6800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.921,
+        "y": 0.022,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.494,
+        "y": -0.179,
+        "cluster": 0,
+        "salary": 4800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.088,
+        "y": 0.06,
+        "cluster": 0,
+        "salary": 7200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.546,
+        "y": 0.155,
+        "cluster": 0,
+        "salary": 8900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.089,
+        "y": 0.04,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.335,
+        "y": -0.146,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.825,
+        "y": -0.051,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.774,
+        "y": 0.017,
+        "cluster": 0,
+        "salary": 6100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.541,
+        "y": 0.238,
+        "cluster": 0,
+        "salary": 8900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.424,
+        "y": 0.124,
+        "cluster": 0,
+        "salary": 8100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.418,
+        "y": -0.213,
+        "cluster": 0,
+        "salary": 4600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.898,
+        "y": -0.028,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.068,
+        "y": -0.02,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.096,
+        "y": 0.073,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.912,
+        "y": -0.001,
+        "cluster": 0,
+        "salary": 6300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.884,
+        "y": -0.037,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.131,
+        "y": 0.033,
+        "cluster": 0,
+        "salary": 7100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.497,
+        "y": 0.133,
+        "cluster": 0,
+        "salary": 8800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.825,
+        "y": -0.026,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.924,
+        "y": -0.048,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.81,
+        "y": -0.058,
+        "cluster": 0,
+        "salary": 5900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.09,
+        "y": 0.02,
+        "cluster": 0,
+        "salary": 6800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.001,
+        "y": -0.006,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.157,
+        "y": 0.083,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.596,
+        "y": -0.057,
+        "cluster": 0,
+        "salary": 5100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.304,
+        "y": 0.114,
+        "cluster": 0,
+        "salary": 7600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.831,
+        "y": -0.113,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.979,
+        "y": -0.009,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.633,
+        "y": -0.103,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.489,
+        "y": 0.156,
+        "cluster": 0,
+        "salary": 8400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.336,
+        "y": 0.127,
+        "cluster": 0,
+        "salary": 8200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.601,
+        "y": -0.071,
+        "cluster": 0,
+        "salary": 5200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.972,
+        "y": 0.124,
+        "cluster": 0,
+        "salary": 6600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.889,
+        "y": -0.021,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.179,
+        "y": 0.082,
+        "cluster": 0,
+        "salary": 7500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.295,
+        "y": -0.167,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.978,
+        "y": -0.01,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.987,
+        "y": 0.041,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.544,
+        "y": 0.124,
+        "cluster": 0,
+        "salary": 8500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.836,
+        "y": 0.026,
+        "cluster": 0,
+        "salary": 6600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.115,
+        "y": 0.093,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.954,
+        "y": 0.07,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.452,
+        "y": 0.122,
+        "cluster": 0,
+        "salary": 8400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.305,
+        "y": 0.1,
+        "cluster": 0,
+        "salary": 8000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.404,
+        "y": 0.089,
+        "cluster": 0,
+        "salary": 7800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.946,
+        "y": -0.061,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.868,
+        "y": -0.017,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.104,
+        "y": 0.027,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.824,
+        "y": 0.021,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.936,
+        "y": -0.062,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.167,
+        "y": 0.093,
+        "cluster": 0,
+        "salary": 7400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.039,
+        "y": 0.053,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.304,
+        "y": 0.093,
+        "cluster": 0,
+        "salary": 7900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.969,
+        "y": -0.02,
+        "cluster": 0,
+        "salary": 6300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.535,
+        "y": 0.199,
+        "cluster": 0,
+        "salary": 8500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.991,
+        "y": 0.009,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.844,
+        "y": -0.041,
+        "cluster": 0,
+        "salary": 6300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.709,
+        "y": 0.036,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.117,
+        "y": 0.034,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.414,
+        "y": -0.041,
+        "cluster": 0,
+        "salary": 5000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.071,
+        "y": -0.003,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.697,
+        "y": -0.125,
+        "cluster": 0,
+        "salary": 5500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.724,
+        "y": -0.093,
+        "cluster": 0,
+        "salary": 5500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.792,
+        "y": 0.002,
+        "cluster": 0,
+        "salary": 5800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.19,
+        "y": 0.129,
+        "cluster": 0,
+        "salary": 7500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.29,
+        "y": 0.182,
+        "cluster": 0,
+        "salary": 8300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.805,
+        "y": -0.097,
+        "cluster": 0,
+        "salary": 5900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.949,
+        "y": -0.022,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.309,
+        "y": 0.06,
+        "cluster": 0,
+        "salary": 7700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.397,
+        "y": 0.154,
+        "cluster": 0,
+        "salary": 8400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.912,
+        "y": 0.003,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.183,
+        "y": 0.091,
+        "cluster": 0,
+        "salary": 7100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.079,
+        "y": 0.024,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.102,
+        "y": 0.036,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.989,
+        "y": 0.008,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.283,
+        "y": 0.167,
+        "cluster": 0,
+        "salary": 8000,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.574,
+        "y": 0.241,
+        "cluster": 0,
+        "salary": 8400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.333,
+        "y": 0.094,
+        "cluster": 0,
+        "salary": 7900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.141,
+        "y": 0.056,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.582,
+        "y": -0.036,
+        "cluster": 0,
+        "salary": 5400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.894,
+        "y": -0.024,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.348,
+        "y": -0.16,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.804,
+        "y": -0.052,
+        "cluster": 0,
+        "salary": 6300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.054,
+        "y": 0.045,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.592,
+        "y": -0.105,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.916,
+        "y": -0.098,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.584,
+        "y": -0.029,
+        "cluster": 0,
+        "salary": 5300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.91,
+        "y": -0.04,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.965,
+        "y": 0.08,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.87,
+        "y": -0.069,
+        "cluster": 0,
+        "salary": 6000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.827,
+        "y": 0.001,
+        "cluster": 0,
+        "salary": 6100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.105,
+        "y": 0.033,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.458,
+        "y": -0.134,
+        "cluster": 0,
+        "salary": 5100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.908,
+        "y": -0.01,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.824,
+        "y": 0.255,
+        "cluster": 0,
+        "salary": 9600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.361,
+        "y": -0.11,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.06,
+        "y": 0.052,
+        "cluster": 0,
+        "salary": 6900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.975,
+        "y": 0.038,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.377,
+        "y": -0.15,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.632,
+        "y": -0.014,
+        "cluster": 0,
+        "salary": 5300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.577,
+        "y": 0.189,
+        "cluster": 0,
+        "salary": 8500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.167,
+        "y": 0.042,
+        "cluster": 0,
+        "salary": 7400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.336,
+        "y": -0.161,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.645,
+        "y": -0.098,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.545,
+        "y": -0.135,
+        "cluster": 0,
+        "salary": 4800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.128,
+        "y": 0.057,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.341,
+        "y": 0.124,
+        "cluster": 0,
+        "salary": 7900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.379,
+        "y": 0.164,
+        "cluster": 0,
+        "salary": 8300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.847,
+        "y": 0.02,
+        "cluster": 0,
+        "salary": 6300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.591,
+        "y": -0.232,
+        "cluster": 0,
+        "salary": 4900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.415,
+        "y": -0.148,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.986,
+        "y": -0.057,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.156,
+        "y": 0.102,
+        "cluster": 0,
+        "salary": 7700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.55,
+        "y": -0.156,
+        "cluster": 0,
+        "salary": 5100,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.282,
+        "y": 0.115,
+        "cluster": 0,
+        "salary": 7800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.594,
+        "y": -0.135,
+        "cluster": 0,
+        "salary": 5300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.579,
+        "y": 0.009,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.874,
+        "y": 0.046,
+        "cluster": 0,
+        "salary": 6100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.721,
+        "y": -0.033,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.923,
+        "y": 0.003,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.116,
+        "y": 0.002,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.896,
+        "y": -0.094,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.089,
+        "y": -0.03,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.22,
+        "y": 0.07,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.942,
+        "y": 0.047,
+        "cluster": 0,
+        "salary": 6600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.468,
+        "y": -0.107,
+        "cluster": 0,
+        "salary": 4700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.619,
+        "y": -0.138,
+        "cluster": 0,
+        "salary": 5400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.66,
+        "y": -0.145,
+        "cluster": 0,
+        "salary": 5500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.865,
+        "y": 0.017,
+        "cluster": 0,
+        "salary": 6200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.003,
+        "y": -0.008,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.282,
+        "y": 0.038,
+        "cluster": 0,
+        "salary": 7600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.338,
+        "y": 0.17,
+        "cluster": 0,
+        "salary": 8200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.3,
+        "y": 0.15,
+        "cluster": 0,
+        "salary": 7900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.414,
+        "y": 0.154,
+        "cluster": 0,
+        "salary": 8300,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.457,
+        "y": -0.098,
+        "cluster": 0,
+        "salary": 4900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.418,
+        "y": -0.207,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.379,
+        "y": -0.173,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.566,
+        "y": -0.071,
+        "cluster": 0,
+        "salary": 5400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.625,
+        "y": -0.008,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.902,
+        "y": 0.085,
+        "cluster": 0,
+        "salary": 6800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.096,
+        "y": -0.012,
+        "cluster": 0,
+        "salary": 6800,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.208,
+        "y": 0.065,
+        "cluster": 0,
+        "salary": 7300,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.5,
+        "y": 0.173,
+        "cluster": 0,
+        "salary": 8600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.996,
+        "y": 0.037,
+        "cluster": 0,
+        "salary": 6700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.536,
+        "y": -0.102,
+        "cluster": 0,
+        "salary": 5200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.08,
+        "y": 0.1,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.561,
+        "y": -0.158,
+        "cluster": 0,
+        "salary": 5000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.407,
+        "y": -0.164,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.73,
+        "y": -0.048,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.47,
+        "y": 0.18,
+        "cluster": 0,
+        "salary": 8200,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.329,
+        "y": 0.17,
+        "cluster": 0,
+        "salary": 7700,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.772,
+        "y": -0.141,
+        "cluster": 0,
+        "salary": 5700,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.067,
+        "y": 0.039,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.812,
+        "y": 0.007,
+        "cluster": 0,
+        "salary": 5900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.449,
+        "y": -0.169,
+        "cluster": 0,
+        "salary": 4900,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.025,
+        "y": 0.027,
+        "cluster": 0,
+        "salary": 7000,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.44,
+        "y": -0.131,
+        "cluster": 0,
+        "salary": 4600,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.29,
+        "y": 0.03,
+        "cluster": 0,
+        "salary": 7600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.649,
+        "y": -0.028,
+        "cluster": 0,
+        "salary": 5900,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.743,
+        "y": -0.038,
+        "cluster": 0,
+        "salary": 5800,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.674,
+        "y": -0.086,
+        "cluster": 0,
+        "salary": 5600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.999,
+        "y": -0.005,
+        "cluster": 0,
+        "salary": 6400,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.434,
+        "y": -0.177,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.338,
+        "y": -0.139,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.895,
+        "y": -0.091,
+        "cluster": 0,
+        "salary": 6100,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.905,
+        "y": 0.035,
+        "cluster": 0,
+        "salary": 6600,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.335,
+        "y": -0.151,
+        "cluster": 0,
+        "salary": 4500,
+        "status": "签约就业"
+      },
+      {
+        "x": 1.122,
+        "y": 0.007,
+        "cluster": 0,
+        "salary": 7200,
+        "status": "签约就业"
+      },
+      {
+        "x": 0.927,
+        "y": -0.092,
+        "cluster": 0,
+        "salary": 6500,
+        "status": "签约就业"
+      },
+      {
+        "x": -1.287,
+        "y": 0.447,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.427,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.226,
+        "y": 0.467,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.266,
+        "y": 0.468,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.26,
+        "y": 0.391,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.284,
+        "y": 0.369,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.295,
+        "y": 0.408,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.236,
+        "y": 0.481,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.312,
+        "y": 0.434,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.3,
+        "y": 0.437,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.268,
+        "y": 0.356,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.231,
+        "y": 0.399,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.282,
+        "y": 0.383,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.287,
+        "y": 0.435,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.27,
+        "y": 0.432,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.251,
+        "y": 0.467,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.276,
+        "y": 0.369,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.226,
+        "y": 0.409,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.225,
+        "y": 0.434,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.268,
+        "y": 0.433,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.195,
+        "y": 0.493,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.261,
+        "y": 0.426,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.226,
+        "y": 0.391,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.252,
+        "y": 0.419,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.253,
+        "y": 0.391,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.319,
+        "y": 0.348,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.303,
+        "y": 0.404,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.488,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.225,
+        "y": 0.387,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.251,
+        "y": 0.406,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.427,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.242,
+        "y": 0.408,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.226,
+        "y": 0.38,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.263,
+        "y": 0.511,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.256,
+        "y": 0.471,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.26,
+        "y": 0.441,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.266,
+        "y": 0.414,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.291,
+        "y": 0.435,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.293,
+        "y": 0.444,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.226,
+        "y": 0.433,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.453,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.328,
+        "y": 0.409,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.333,
+        "y": 0.368,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.216,
+        "y": 0.452,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.289,
+        "y": 0.368,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.367,
+        "y": 0.401,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.179,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.283,
+        "y": 0.437,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.318,
+        "y": 0.41,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.26,
+        "y": 0.417,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.236,
+        "y": 0.432,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.24,
+        "y": 0.396,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.232,
+        "y": 0.477,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.298,
+        "y": 0.389,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.217,
+        "y": 0.414,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.215,
+        "y": 0.405,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.213,
+        "y": 0.425,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.475,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.276,
+        "y": 0.387,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.279,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.318,
+        "y": 0.443,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.282,
+        "y": 0.461,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.347,
+        "y": 0.393,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.323,
+        "y": 0.391,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.414,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.273,
+        "y": 0.415,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.257,
+        "y": 0.385,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.239,
+        "y": 0.444,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.25,
+        "y": 0.44,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.253,
+        "y": 0.492,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.267,
+        "y": 0.41,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.29,
+        "y": 0.384,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.307,
+        "y": 0.389,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.266,
+        "y": 0.432,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.262,
+        "y": 0.394,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.232,
+        "y": 0.446,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.269,
+        "y": 0.397,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.244,
+        "y": 0.427,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.314,
+        "y": 0.418,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.254,
+        "y": 0.389,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.257,
+        "y": 0.369,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.217,
+        "y": 0.464,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.272,
+        "y": 0.433,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.348,
+        "y": 0.38,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.274,
+        "y": 0.383,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.239,
+        "y": 0.49,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.305,
+        "y": 0.391,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.477,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.306,
+        "y": 0.429,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.2,
+        "y": 0.363,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.308,
+        "y": 0.406,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.282,
+        "y": 0.449,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.358,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.246,
+        "y": 0.4,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.219,
+        "y": 0.398,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.286,
+        "y": 0.439,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.237,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.323,
+        "y": 0.439,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.3,
+        "y": 0.429,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.313,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.292,
+        "y": 0.375,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.239,
+        "y": 0.429,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.285,
+        "y": 0.471,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.279,
+        "y": 0.421,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.254,
+        "y": 0.399,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.247,
+        "y": 0.402,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.278,
+        "y": 0.468,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.3,
+        "y": 0.336,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.207,
+        "y": 0.51,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.278,
+        "y": 0.353,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.275,
+        "y": 0.41,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.27,
+        "y": 0.381,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.243,
+        "y": 0.439,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.316,
+        "y": 0.445,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.192,
+        "y": 0.426,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.275,
+        "y": 0.415,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.242,
+        "y": 0.36,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.258,
+        "y": 0.407,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.199,
+        "y": 0.414,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.205,
+        "y": 0.382,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.243,
+        "y": 0.432,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.294,
+        "y": 0.427,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.221,
+        "y": 0.409,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.323,
+        "y": 0.42,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.295,
+        "y": 0.408,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.266,
+        "y": 0.361,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.32,
+        "y": 0.437,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.282,
+        "y": 0.331,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.236,
+        "y": 0.43,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.289,
+        "y": 0.374,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.234,
+        "y": 0.433,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.18,
+        "y": 0.435,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.25,
+        "y": 0.415,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.235,
+        "y": 0.442,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.22,
+        "y": 0.402,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.279,
+        "y": 0.404,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.236,
+        "y": 0.473,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.28,
+        "y": 0.405,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.253,
+        "y": 0.412,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.23,
+        "y": 0.342,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.293,
+        "y": 0.393,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.345,
+        "y": 0.387,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.296,
+        "y": 0.413,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.225,
+        "y": 0.412,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.3,
+        "y": 0.418,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.227,
+        "y": 0.386,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.296,
+        "y": 0.44,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.271,
+        "y": 0.443,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.264,
+        "y": 0.445,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.3,
+        "y": 0.42,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.271,
+        "y": 0.378,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.318,
+        "y": 0.444,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.276,
+        "y": 0.385,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.267,
+        "y": 0.46,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.343,
+        "y": 0.368,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.296,
+        "y": 0.471,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.254,
+        "y": 0.447,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.304,
+        "y": 0.381,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.248,
+        "y": 0.422,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.244,
+        "y": 0.414,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.254,
+        "y": 0.426,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.236,
+        "y": 0.449,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.32,
+        "y": 0.342,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.229,
+        "y": 0.462,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.299,
+        "y": 0.355,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.26,
+        "y": 0.453,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.201,
+        "y": 0.438,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.277,
+        "y": 0.389,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.263,
+        "y": 0.41,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.299,
+        "y": 0.492,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.201,
+        "y": 0.46,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.296,
+        "y": 0.45,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.241,
+        "y": 0.436,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.22,
+        "y": 0.443,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.238,
+        "y": 0.443,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.252,
+        "y": 0.358,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.261,
+        "y": 0.401,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.308,
+        "y": 0.479,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.203,
+        "y": 0.468,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.468,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.263,
+        "y": 0.427,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.302,
+        "y": 0.434,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.262,
+        "y": 0.375,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.265,
+        "y": 0.418,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.201,
+        "y": 0.452,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.263,
+        "y": 0.429,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.262,
+        "y": 0.413,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.302,
+        "y": 0.415,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.29,
+        "y": 0.377,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.246,
+        "y": 0.434,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.326,
+        "y": 0.416,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.229,
+        "y": 0.457,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.228,
+        "y": 0.422,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.293,
+        "y": 0.382,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.252,
+        "y": 0.434,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.219,
+        "y": 0.459,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.268,
+        "y": 0.377,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.275,
+        "y": 0.428,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.271,
+        "y": 0.4,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.255,
+        "y": 0.403,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.286,
+        "y": 0.431,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.278,
+        "y": 0.429,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.254,
+        "y": 0.38,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.28,
+        "y": 0.471,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -1.304,
+        "y": 0.346,
+        "cluster": 1,
+        "salary": 0,
+        "status": "升学"
+      },
+      {
+        "x": -0.963,
+        "y": -0.551,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.057,
+        "y": -0.429,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.016,
+        "y": -0.518,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.044,
+        "y": -0.37,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.098,
+        "y": -0.438,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.084,
+        "y": -0.456,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.069,
+        "y": -0.375,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.994,
+        "y": -0.436,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.991,
+        "y": -0.423,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.997,
+        "y": -0.428,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.053,
+        "y": -0.412,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.947,
+        "y": -0.395,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.083,
+        "y": -0.391,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.955,
+        "y": -0.558,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.026,
+        "y": -0.424,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.048,
+        "y": -0.424,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.046,
+        "y": -0.41,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.965,
+        "y": -0.528,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.092,
+        "y": -0.475,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.06,
+        "y": -0.422,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.082,
+        "y": -0.396,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.105,
+        "y": -0.439,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.079,
+        "y": -0.426,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.94,
+        "y": -0.575,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.033,
+        "y": -0.423,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.124,
+        "y": -0.493,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.058,
+        "y": -0.432,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.062,
+        "y": -0.426,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.05,
+        "y": -0.392,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.097,
+        "y": -0.466,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.096,
+        "y": -0.415,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.819,
+        "y": -0.584,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.146,
+        "y": -0.484,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.087,
+        "y": -0.444,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.072,
+        "y": -0.423,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.069,
+        "y": -0.388,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.082,
+        "y": -0.455,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.899,
+        "y": -0.611,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.044,
+        "y": -0.421,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.063,
+        "y": -0.369,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.08,
+        "y": -0.353,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.95,
+        "y": -0.586,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.056,
+        "y": -0.462,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.889,
+        "y": -0.555,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.039,
+        "y": -0.447,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.916,
+        "y": -0.499,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.008,
+        "y": -0.406,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.01,
+        "y": -0.491,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.069,
+        "y": -0.455,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.859,
+        "y": -0.589,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.921,
+        "y": -0.491,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.921,
+        "y": -0.542,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.924,
+        "y": -0.554,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.058,
+        "y": -0.409,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.901,
+        "y": -0.484,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.047,
+        "y": -0.404,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.939,
+        "y": -0.548,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.025,
+        "y": -0.394,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.935,
+        "y": -0.51,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.934,
+        "y": -0.491,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.048,
+        "y": -0.437,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.904,
+        "y": -0.659,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.045,
+        "y": -0.552,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.118,
+        "y": -0.409,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.041,
+        "y": -0.465,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.083,
+        "y": -0.377,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.075,
+        "y": -0.346,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.058,
+        "y": -0.41,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.001,
+        "y": -0.42,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.977,
+        "y": -0.545,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.864,
+        "y": -0.617,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.951,
+        "y": -0.567,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.026,
+        "y": -0.424,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.068,
+        "y": -0.428,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.05,
+        "y": -0.403,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.093,
+        "y": -0.461,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.019,
+        "y": -0.439,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.108,
+        "y": -0.409,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.042,
+        "y": -0.478,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.05,
+        "y": -0.399,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.045,
+        "y": -0.403,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.965,
+        "y": -0.545,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.961,
+        "y": -0.556,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.028,
+        "y": -0.373,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.887,
+        "y": -0.493,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.062,
+        "y": -0.412,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.031,
+        "y": -0.42,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.053,
+        "y": -0.396,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.06,
+        "y": -0.45,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.93,
+        "y": -0.535,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.058,
+        "y": -0.413,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.035,
+        "y": -0.438,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.032,
+        "y": -0.411,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.101,
+        "y": -0.374,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.076,
+        "y": -0.483,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.979,
+        "y": -0.577,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.861,
+        "y": -0.578,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.07,
+        "y": -0.403,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.046,
+        "y": -0.414,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.044,
+        "y": -0.403,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.132,
+        "y": -0.437,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.966,
+        "y": -0.552,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.916,
+        "y": -0.52,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.016,
+        "y": -0.418,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.96,
+        "y": -0.524,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.881,
+        "y": -0.569,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.024,
+        "y": -0.444,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.03,
+        "y": -0.401,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.923,
+        "y": -0.519,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.926,
+        "y": -0.536,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.978,
+        "y": -0.563,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.961,
+        "y": -0.522,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.091,
+        "y": -0.409,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.994,
+        "y": -0.547,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.054,
+        "y": -0.339,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.106,
+        "y": -0.373,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.053,
+        "y": -0.41,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.054,
+        "y": -0.409,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.063,
+        "y": -0.374,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.074,
+        "y": -0.385,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.081,
+        "y": -0.427,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.936,
+        "y": -0.529,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.007,
+        "y": -0.427,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.957,
+        "y": -0.579,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.066,
+        "y": -0.48,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.09,
+        "y": -0.417,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.012,
+        "y": -0.326,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.079,
+        "y": -0.375,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.05,
+        "y": -0.43,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.043,
+        "y": -0.423,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.054,
+        "y": -0.439,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.107,
+        "y": -0.479,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.035,
+        "y": -0.434,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.884,
+        "y": -0.569,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.03,
+        "y": -0.418,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.081,
+        "y": -0.382,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.86,
+        "y": -0.539,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.024,
+        "y": -0.381,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.912,
+        "y": -0.512,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.842,
+        "y": -0.551,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.954,
+        "y": -0.532,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.106,
+        "y": -0.453,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.853,
+        "y": -0.516,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.006,
+        "y": -0.434,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.098,
+        "y": -0.433,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.054,
+        "y": -0.422,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.018,
+        "y": -0.437,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.046,
+        "y": -0.459,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.042,
+        "y": -0.425,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.084,
+        "y": -0.433,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.949,
+        "y": -0.551,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.836,
+        "y": -0.555,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.067,
+        "y": -0.498,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.089,
+        "y": -0.434,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.082,
+        "y": -0.376,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.064,
+        "y": -0.38,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.056,
+        "y": -0.423,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.866,
+        "y": -0.569,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.998,
+        "y": -0.506,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.128,
+        "y": -0.444,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.058,
+        "y": -0.401,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.041,
+        "y": -0.438,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.022,
+        "y": -0.389,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.052,
+        "y": -0.391,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.049,
+        "y": -0.444,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.034,
+        "y": -0.421,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.915,
+        "y": -0.505,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.001,
+        "y": -0.606,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.1,
+        "y": -0.437,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.067,
+        "y": -0.477,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.986,
+        "y": -0.563,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.972,
+        "y": -0.362,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.072,
+        "y": -0.437,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.098,
+        "y": -0.492,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.062,
+        "y": -0.46,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.061,
+        "y": -0.481,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.085,
+        "y": -0.42,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.85,
+        "y": -0.554,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.909,
+        "y": -0.539,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.086,
+        "y": -0.403,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.058,
+        "y": -0.473,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.069,
+        "y": -0.412,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.037,
+        "y": -0.43,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.836,
+        "y": -0.518,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.067,
+        "y": -0.398,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.99,
+        "y": -0.356,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.101,
+        "y": -0.457,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.006,
+        "y": -0.462,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.104,
+        "y": -0.442,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.043,
+        "y": -0.428,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.081,
+        "y": -0.448,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.083,
+        "y": -0.456,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.978,
+        "y": -0.414,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.027,
+        "y": -0.442,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.065,
+        "y": -0.45,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.151,
+        "y": -0.473,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.121,
+        "y": -0.503,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.1,
+        "y": -0.378,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.952,
+        "y": -0.494,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -1.044,
+        "y": -0.397,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.09,
+        "y": -0.406,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.033,
+        "y": -0.445,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.038,
+        "y": -0.405,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -1.077,
+        "y": -0.464,
+        "cluster": 2,
+        "salary": 0,
+        "status": "未落实"
+      },
+      {
+        "x": -0.957,
+        "y": -0.554,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      },
+      {
+        "x": -0.886,
+        "y": -0.579,
+        "cluster": 2,
+        "salary": 0,
+        "status": "灵活就业"
+      }
+    ],
+    "note": "聚类覆盖全体 1,800 名毕业生；薪资缺失（升学 / 未落实）记 0 后标准化，升学标记权重 0.9，地区 / 行业 One-Hot 分别降权 0.4 / 0.3，避免高维类别压过薪资与升学信号。散点仅用于展示，坐标叠加 ±0.035 抖动以区分重叠样本，不影响聚类与 PCA 计算。"
+  },
+  "classification": {
+    "task": "薪资档位三分类",
+    "target": "签约就业者月薪按样本三分位分档（低薪档 / 中薪档 / 高薪档）",
+    "sample_size": 982,
+    "feature_count": 17,
+    "features": [
+      "届别",
+      "专业_人工智能",
+      "专业_信息管理与信息系统",
+      "专业_数据科学与大数据技术",
+      "专业_网络工程",
+      "专业_计算机科学与技术",
+      "专业_软件工程",
+      "地区_其他地区",
+      "地区_江西省内",
+      "地区_珠三角",
+      "地区_长三角",
+      "行业_IT 互联网",
+      "行业_其他",
+      "行业_制造业",
+      "行业_教育",
+      "行业_金融",
+      "对口程度"
+    ],
+    "labels": [
+      "低薪档",
+      "中薪档",
+      "高薪档"
+    ],
+    "label_names": [
+      "低薪档",
+      "中薪档",
+      "高薪档"
+    ],
+    "bin_edges": [
+      4500,
+      6000,
+      7000,
+      10000
+    ],
+    "distribution": [
+      {
+        "label": "低薪档",
+        "count": 338,
+        "ratio": 34.4
+      },
+      {
+        "label": "中薪档",
+        "count": 326,
+        "ratio": 33.2
+      },
+      {
+        "label": "高薪档",
+        "count": 318,
+        "ratio": 32.4
+      }
+    ],
+    "models": [
+      {
+        "key": "logistic",
+        "name": "逻辑回归",
+        "params": "LogisticRegression(max_iter=1000, class_weight='balanced')",
+        "cv_accuracy": 0.4586,
+        "cv_accuracy_std": 0.0221,
+        "cv_f1_macro": 0.4435,
+        "cv_f1_macro_std": 0.0244,
+        "test_accuracy": 0.4315,
+        "test_f1_macro": 0.4107,
+        "precision_macro": 0.4159,
+        "recall_macro": 0.4313,
+        "per_class": [
+          {
+            "label": "低薪档",
+            "precision": 0.43,
+            "recall": 0.5,
+            "f1": 0.463,
+            "support": 68
+          },
+          {
+            "label": "中薪档",
+            "precision": 0.353,
+            "recall": 0.185,
+            "f1": 0.242,
+            "support": 65
+          },
+          {
+            "label": "高薪档",
+            "precision": 0.464,
+            "recall": 0.609,
+            "f1": 0.527,
+            "support": 64
+          }
+        ]
+      },
+      {
+        "key": "tree",
+        "name": "决策树",
+        "params": "DecisionTreeClassifier(max_depth=6, class_weight='balanced')",
+        "cv_accuracy": 0.4217,
+        "cv_accuracy_std": 0.0554,
+        "cv_f1_macro": 0.4081,
+        "cv_f1_macro_std": 0.0547,
+        "test_accuracy": 0.4162,
+        "test_f1_macro": 0.3893,
+        "precision_macro": 0.4026,
+        "recall_macro": 0.4193,
+        "per_class": [
+          {
+            "label": "低薪档",
+            "precision": 0.407,
+            "recall": 0.324,
+            "f1": 0.361,
+            "support": 68
+          },
+          {
+            "label": "中薪档",
+            "precision": 0.361,
+            "recall": 0.2,
+            "f1": 0.257,
+            "support": 65
+          },
+          {
+            "label": "高薪档",
+            "precision": 0.439,
+            "recall": 0.734,
+            "f1": 0.55,
+            "support": 64
+          }
+        ]
+      },
+      {
+        "key": "knn",
+        "name": "K 近邻",
+        "params": "KNeighborsClassifier(n_neighbors=15)",
+        "cv_accuracy": 0.4013,
+        "cv_accuracy_std": 0.0378,
+        "cv_f1_macro": 0.3988,
+        "cv_f1_macro_std": 0.0383,
+        "test_accuracy": 0.4061,
+        "test_f1_macro": 0.4076,
+        "precision_macro": 0.4164,
+        "recall_macro": 0.4051,
+        "per_class": [
+          {
+            "label": "低薪档",
+            "precision": 0.41,
+            "recall": 0.471,
+            "f1": 0.438,
+            "support": 68
+          },
+          {
+            "label": "中薪档",
+            "precision": 0.319,
+            "recall": 0.338,
+            "f1": 0.328,
+            "support": 65
+          },
+          {
+            "label": "高薪档",
+            "precision": 0.52,
+            "recall": 0.406,
+            "f1": 0.456,
+            "support": 64
+          }
+        ]
+      }
+    ],
+    "best_model": "logistic",
+    "best_model_name": "逻辑回归",
+    "confusion_matrix": {
+      "labels": [
+        "低薪档",
+        "中薪档",
+        "高薪档"
+      ],
+      "label_names": [
+        "低薪档",
+        "中薪档",
+        "高薪档"
+      ],
+      "matrix": [
+        [
+          34,
+          12,
+          22
+        ],
+        [
+          30,
+          12,
+          23
+        ],
+        [
+          15,
+          10,
+          39
+        ]
+      ]
+    },
+    "train_size": 785,
+    "test_size": 197,
+    "feature_importance": [
+      {
+        "name": "专业_网络工程",
+        "importance": 0.1877
+      },
+      {
+        "name": "届别",
+        "importance": 0.1684
+      },
+      {
+        "name": "专业_信息管理与信息系统",
+        "importance": 0.1479
+      },
+      {
+        "name": "对口程度",
+        "importance": 0.0828
+      },
+      {
+        "name": "行业_制造业",
+        "importance": 0.0611
+      },
+      {
+        "name": "行业_其他",
+        "importance": 0.0593
+      },
+      {
+        "name": "地区_其他地区",
+        "importance": 0.0425
+      },
+      {
+        "name": "行业_IT 互联网",
+        "importance": 0.0375
+      },
+      {
+        "name": "地区_长三角",
+        "importance": 0.0369
+      },
+      {
+        "name": "行业_教育",
+        "importance": 0.0348
+      }
+    ],
+    "notes": [
+      "分档边界取样本三分位：4500 / 6000 / 7000 元，避免固定阈值造成类别极端不平衡",
+      "样本限定为签约就业者，行业、地区、对口程度为就业后信息，用于解释薪资差异而非预测就业结果",
+      "特征重要性来自决策树 feature_importances_（基尼重要性），仅代表本模型内的相对贡献",
+      "5 折交叉验证在训练集内完成，测试集只用于最终评估；最佳模型按交叉验证 macro-F1 选择"
+    ]
+  },
+  "status_classification": {
+    "task": "就业状态四分类（对照）",
+    "target": "employment_status（签约就业 / 升学 / 灵活就业 / 未落实）",
+    "sample_size": 1800,
+    "feature_count": 7,
+    "features": [
+      "届别",
+      "专业_人工智能",
+      "专业_信息管理与信息系统",
+      "专业_数据科学与大数据技术",
+      "专业_网络工程",
+      "专业_计算机科学与技术",
+      "专业_软件工程"
+    ],
+    "labels": [
+      "employed",
+      "further_study",
+      "flexible",
+      "unemployed"
+    ],
+    "label_names": [
+      "签约就业",
+      "升学",
+      "灵活就业",
+      "未落实"
+    ],
+    "models": [
+      {
+        "key": "logistic",
+        "name": "逻辑回归",
+        "params": "LogisticRegression(max_iter=1000, class_weight='balanced')",
+        "cv_accuracy": 0.209,
+        "cv_accuracy_std": 0.0089,
+        "cv_f1_macro": 0.2001,
+        "cv_f1_macro_std": 0.0092,
+        "test_accuracy": 0.1667,
+        "test_f1_macro": 0.1602,
+        "precision_macro": 0.2394,
+        "recall_macro": 0.2131,
+        "per_class": [
+          {
+            "label": "employed",
+            "precision": 0.538,
+            "recall": 0.071,
+            "f1": 0.126,
+            "support": 196
+          },
+          {
+            "label": "further_study",
+            "precision": 0.253,
+            "recall": 0.298,
+            "f1": 0.273,
+            "support": 84
+          },
+          {
+            "label": "flexible",
+            "precision": 0.04,
+            "recall": 0.2,
+            "f1": 0.066,
+            "support": 20
+          },
+          {
+            "label": "unemployed",
+            "precision": 0.127,
+            "recall": 0.283,
+            "f1": 0.175,
+            "support": 60
+          }
+        ]
+      },
+      {
+        "key": "tree",
+        "name": "决策树",
+        "params": "DecisionTreeClassifier(max_depth=6, class_weight='balanced')",
+        "cv_accuracy": 0.1799,
+        "cv_accuracy_std": 0.0251,
+        "cv_f1_macro": 0.1703,
+        "cv_f1_macro_std": 0.0194,
+        "test_accuracy": 0.1056,
+        "test_f1_macro": 0.1059,
+        "precision_macro": 0.1823,
+        "recall_macro": 0.1379,
+        "per_class": [
+          {
+            "label": "employed",
+            "precision": 0.429,
+            "recall": 0.061,
+            "f1": 0.107,
+            "support": 196
+          },
+          {
+            "label": "further_study",
+            "precision": 0.17,
+            "recall": 0.107,
+            "f1": 0.131,
+            "support": 84
+          },
+          {
+            "label": "flexible",
+            "precision": 0.02,
+            "recall": 0.15,
+            "f1": 0.035,
+            "support": 20
+          },
+          {
+            "label": "unemployed",
+            "precision": 0.111,
+            "recall": 0.233,
+            "f1": 0.151,
+            "support": 60
+          }
+        ]
+      },
+      {
+        "key": "knn",
+        "name": "K 近邻",
+        "params": "KNeighborsClassifier(n_neighbors=15)",
+        "cv_accuracy": 0.5368,
+        "cv_accuracy_std": 0.0056,
+        "cv_f1_macro": 0.1866,
+        "cv_f1_macro_std": 0.0058,
+        "test_accuracy": 0.5444,
+        "test_f1_macro": 0.1763,
+        "precision_macro": 0.1361,
+        "recall_macro": 0.25,
+        "per_class": [
+          {
+            "label": "employed",
+            "precision": 0.544,
+            "recall": 1.0,
+            "f1": 0.705,
+            "support": 196
+          },
+          {
+            "label": "further_study",
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 84
+          },
+          {
+            "label": "flexible",
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20
+          },
+          {
+            "label": "unemployed",
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 60
+          }
+        ]
+      }
+    ],
+    "best_model": "logistic",
+    "best_model_name": "逻辑回归",
+    "confusion_matrix": {
+      "labels": [
+        "employed",
+        "further_study",
+        "flexible",
+        "unemployed"
+      ],
+      "label_names": [
+        "签约就业",
+        "升学",
+        "灵活就业",
+        "未落实"
+      ],
+      "matrix": [
+        [
+          14,
+          55,
+          47,
+          80
+        ],
+        [
+          5,
+          25,
+          28,
+          26
+        ],
+        [
+          1,
+          4,
+          4,
+          11
+        ],
+        [
+          6,
+          15,
+          22,
+          17
+        ]
+      ]
+    },
+    "train_size": 1440,
+    "test_size": 360,
+    "feature_importance": [
+      {
+        "name": "届别",
+        "importance": 0.6225
+      },
+      {
+        "name": "专业_数据科学与大数据技术",
+        "importance": 0.1001
+      },
+      {
+        "name": "专业_网络工程",
+        "importance": 0.095
+      },
+      {
+        "name": "专业_人工智能",
+        "importance": 0.0904
+      },
+      {
+        "name": "专业_计算机科学与技术",
+        "importance": 0.044
+      },
+      {
+        "name": "专业_信息管理与信息系统",
+        "importance": 0.0334
+      },
+      {
+        "name": "专业_软件工程",
+        "importance": 0.0147
+      }
+    ],
+    "notes": [
+      "仅使用届别与专业（One-Hot）作为特征，不使用行业、地区、薪资等就业结果侧字段，避免标签泄漏",
+      "专业间落实率仅相差约 3 个百分点，入学侧特征对四分类几乎无区分度，指标接近甚至低于多数类基线",
+      "该负结果本身是结论：个体就业状态更多取决于实习、技能、求职行为等未采集因素",
+      "5 折交叉验证在训练集内完成；类别不平衡，指标以 macro-F1 辅助判断"
+    ],
+    "note_for_page": ""
+  },
+  "association": {
+    "sample_size": 982,
+    "params": {
+      "min_support": 0.05,
+      "min_confidence": 0.55,
+      "min_lift": 1.05,
+      "max_itemset_len": 3,
+      "top_n": 18
+    },
+    "transaction_fields": [
+      "专业",
+      "行业",
+      "地区",
+      "对口",
+      "薪资档"
+    ],
+    "rule_count": 33,
+    "rules": [
+      {
+        "antecedent": [
+          "专业=信息管理与信息系统",
+          "地区=江西省内"
+        ],
+        "consequent": "薪资=低薪档",
+        "support": 0.057,
+        "confidence": 0.5657,
+        "lift": 1.643
+      },
+      {
+        "antecedent": [
+          "专业=信息管理与信息系统"
+        ],
+        "consequent": "薪资=低薪档",
+        "support": 0.0957,
+        "confidence": 0.5595,
+        "lift": 1.626
+      },
+      {
+        "antecedent": [
+          "专业=软件工程",
+          "对口=高对口"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.0723,
+        "confidence": 0.7634,
+        "lift": 1.315
+      },
+      {
+        "antecedent": [
+          "专业=软件工程",
+          "地区=江西省内"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.0754,
+        "confidence": 0.74,
+        "lift": 1.275
+      },
+      {
+        "antecedent": [
+          "专业=软件工程",
+          "薪资=高薪档"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.0509,
+        "confidence": 0.7353,
+        "lift": 1.267
+      },
+      {
+        "antecedent": [
+          "地区=长三角",
+          "薪资=高薪档"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.055,
+        "confidence": 0.6585,
+        "lift": 1.236
+      },
+      {
+        "antecedent": [
+          "专业=软件工程"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.1212,
+        "confidence": 0.7126,
+        "lift": 1.228
+      },
+      {
+        "antecedent": [
+          "专业=数据科学与大数据技术"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.1029,
+        "confidence": 0.6312,
+        "lift": 1.185
+      },
+      {
+        "antecedent": [
+          "地区=长三角",
+          "薪资=高薪档"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.056,
+        "confidence": 0.6707,
+        "lift": 1.156
+      },
+      {
+        "antecedent": [
+          "专业=数据科学与大数据技术",
+          "地区=江西省内"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.0611,
+        "confidence": 0.6061,
+        "lift": 1.138
+      },
+      {
+        "antecedent": [
+          "专业=计算机科学与技术",
+          "地区=江西省内"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.0652,
+        "confidence": 0.6531,
+        "lift": 1.125
+      },
+      {
+        "antecedent": [
+          "专业=软件工程",
+          "行业=IT 互联网"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.0723,
+        "confidence": 0.5966,
+        "lift": 1.12
+      },
+      {
+        "antecedent": [
+          "专业=人工智能"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.1029,
+        "confidence": 0.6433,
+        "lift": 1.108
+      },
+      {
+        "antecedent": [
+          "专业=数据科学与大数据技术",
+          "行业=IT 互联网"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.055,
+        "confidence": 0.587,
+        "lift": 1.102
+      },
+      {
+        "antecedent": [
+          "专业=信息管理与信息系统",
+          "对口=高对口"
+        ],
+        "consequent": "地区=江西省内",
+        "support": 0.0519,
+        "confidence": 0.6623,
+        "lift": 1.101
+      },
+      {
+        "antecedent": [
+          "专业=计算机科学与技术"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.1059,
+        "confidence": 0.638,
+        "lift": 1.099
+      },
+      {
+        "antecedent": [
+          "行业=其他"
+        ],
+        "consequent": "对口=高对口",
+        "support": 0.0743,
+        "confidence": 0.584,
+        "lift": 1.097
+      },
+      {
+        "antecedent": [
+          "地区=江西省内",
+          "对口=部分对口"
+        ],
+        "consequent": "行业=IT 互联网",
+        "support": 0.0886,
+        "confidence": 0.635,
+        "lift": 1.094
+      }
+    ],
+    "note": "频繁项集由自实现 Apriori 逐层生成（支持度剪枝 + 子集剪枝），提升度 >1 表示正相关"
+  },
+  "method": {
+    "cards": [
+      {
+        "key": "eda",
+        "title": "A · 探索性数据分析（EDA）",
+        "goal": "描述样本结构、分组差异与变量相关性，为建模提供依据",
+        "inputs": "1800 条往届明细；月薪、届别、对口程度、专业落实率、升学标记",
+        "library": "pandas / numpy",
+        "api": [
+          "DataFrame.describe",
+          "DataFrame.groupby",
+          "DataFrame.corr",
+          "Series.quantile"
+        ],
+        "params": [
+          "分箱：月薪 4k–10k 共 8 档",
+          "相关系数：Pearson，成对完整样本"
+        ],
+        "metrics": [
+          "月薪均值 6,543.6 元 · 中位数 6,500.0 元",
+          "样本 1800 条 · 专业 6 个"
+        ],
+        "conclusion": "就业结构以签约就业为主（54.6%），薪资右偏；届别与升学率同步上升，专业间薪资差异（约 1,200 元）明显大于行业间差异。",
+        "code_key": "eda"
+      },
+      {
+        "key": "cluster",
+        "title": "B · K-Means 人群画像",
+        "goal": "把全体毕业生划分为可解释的画像簇，识别升学、待落实与不同薪资就业人群",
+        "inputs": "1800 名毕业生；薪资（未就业记 0）、对口度、升学标记、地区、行业",
+        "library": "scikit-learn",
+        "api": [
+          "KMeans(n_clusters, n_init)",
+          "StandardScaler",
+          "silhouette_score",
+          "PCA"
+        ],
+        "params": [
+          "K 在 2–5 中按轮廓系数选择，最终 K=3",
+          "n_init=10，random_state=42",
+          "PCA 仅用于二维展示，不参与聚类"
+        ],
+        "metrics": [
+          "轮廓系数 0.7284",
+          "PCA 前两主成分解释方差 89.9%",
+          "最大簇「稳健就业型」982 人（54.6%）"
+        ],
+        "conclusion": "人群结构分为：稳健就业型 54.6%、待落实型 22.2%、升学深造型 23.2%；就业簇平均月薪 6,544 元，聚类主要由就业状态与薪资水平驱动，可作为分类任务的分层依据。",
+        "code_key": "cluster"
+      },
+      {
+        "key": "salary",
+        "title": "C · 薪资档位分类（主任务）",
+        "goal": "解释签约就业者薪资档位的形成因素，对比三种分类器的表现",
+        "inputs": "982 名签约就业者；届别、专业、地区、行业、对口程度，共 17 维",
+        "library": "scikit-learn / pandas",
+        "api": [
+          "pd.qcut（三分位分箱）",
+          "train_test_split(stratify)",
+          "cross_val_score(cv=5, scoring='f1_macro')",
+          "classification_report / confusion_matrix"
+        ],
+        "params": [
+          "分档边界 6000 / 7000 元（样本三分位）",
+          "测试集 20%，分层抽样，random_state=42",
+          "逻辑回归 max_iter=1000；决策树 max_depth=6；KNN n_neighbors=15"
+        ],
+        "metrics": [
+          "最佳模型 逻辑回归：交叉验证准确率 0.4586，macro-F1 0.4435",
+          "测试集准确率 0.4315（三分类随机基线 0.333）",
+          "首要特征：专业·网络工程（重要性 0.1877）"
+        ],
+        "conclusion": "最佳模型 逻辑回归 测试集准确率 0.4315，较三分类随机基线 0.333 高 9.8 个百分点；专业·网络工程与届别是主要区分因素，说明院校侧信息只能解释部分薪资差异。",
+        "code_key": "salary"
+      },
+      {
+        "key": "status",
+        "title": "C− · 就业状态四分类（负结果对照）",
+        "goal": "检验仅凭入学侧特征能多准确地预测就业状态，明确特征信息量的边界",
+        "inputs": "1800 条样本；仅届别 + 专业 One-Hot，共 7 维",
+        "library": "scikit-learn",
+        "api": [
+          "cross_val_score",
+          "classification_report",
+          "confusion_matrix"
+        ],
+        "params": [
+          "与主任务共用同一套模型与评估流程",
+          "不使用任何就业结果侧字段"
+        ],
+        "metrics": [
+          "最佳模型 逻辑回归：交叉验证准确率 0.209，macro-F1 0.2001",
+          "多数类基线（全预测签约就业）约 0.546"
+        ],
+        "conclusion": "专业间落实率仅差约 3 个百分点，模型几乎退化为多数类预测；负结果说明个体就业结果不能由届别、专业解释，答辩时应主动说明而非包装成高准确率。",
+        "code_key": "status"
+      },
+      {
+        "key": "association",
+        "title": "D · Apriori 关联规则",
+        "goal": "发现专业、行业、地区、薪资档之间的共现关系，辅助解读就业流向",
+        "inputs": "982 条就业事务；每条含专业、行业、地区、对口、薪资档 5 项",
+        "library": "自实现（Python 标准库 itertools / collections）",
+        "api": [
+          "逐层候选生成",
+          "支持度剪枝",
+          "置信度 / 提升度计算"
+        ],
+        "params": [
+          "min_support=0.05",
+          "min_confidence=0.55",
+          "min_lift=1.05",
+          "最大项集长度 3"
+        ],
+        "metrics": [
+          "命中规则 33 条（按提升度排序展示前 18 条）"
+        ],
+        "conclusion": "高提升度规则集中在「专业 → 行业」与「专业 → 对口」两类，可作为专业结构调整的辅助依据；关联不等于因果，需结合样本局限解读。",
+        "code_key": "association"
+      }
+    ]
+  },
+  "code_snippets": {
+    "eda": "def build_eda(df: pd.DataFrame) -> dict:\n    \"\"\"描述统计、分组对比、相关系数矩阵与薪资分布。\"\"\"\n    salary = df.loc[df[\"employment_status\"] == \"employed\", \"salary_month\"].dropna()\n    numeric_summary = [\n        {\n            \"name\": \"salary_month\",\n            \"label\": \"月薪（签约就业者）\",\n            \"unit\": \"元\",\n            \"count\": int(salary.size),\n            \"mean\": _round(salary.mean(), 1),\n            \"std\": _round(salary.std(), 1),\n            \"min\": _round(salary.min(), 1),\n            \"q1\": _round(salary.quantile(0.25), 1),\n            \"median\": _round(salary.median(), 1),\n            \"q3\": _round(salary.quantile(0.75), 1),\n            \"max\": _round(salary.max(), 1),\n        },\n        {\n            \"name\": \"grade\",\n            \"label\": \"届别\",\n            \"unit\": \"届\",\n            \"count\": int(df[\"grade\"].size),\n            \"mean\": _round(df[\"grade\"].mean(), 1),\n            \"std\": _round(df[\"grade\"].std(), 1),\n            \"min\": _round(df[\"grade\"].min(), 1),\n            \"q1\": _round(df[\"grade\"].quantile(0.25), 1),\n            \"median\": _round(df[\"grade\"].median(), 1),\n            \"q3\": _round(df[\"grade\"].quantile(0.75), 1),\n            \"max\": _round(df[\"grade\"].max(), 1),\n        },\n    ]\n\n    total = len(df)\n    status_counts = df[\"employment_status\"].value_counts()\n    status_distribution = [\n        {\n            \"key\": status,\n            \"name\": STATUS_CN[status],\n            \"count\": int(status_counts.get(status, 0)),\n            \"ratio\": _ratio(status_counts.get(status, 0), total),\n        }\n        for status in STATUS_ORDER\n    ]\n\n    grades = sorted(df[\"grade\"].unique().tolist())\n    grade_status = {\n        \"grades\": [int(g) for g in grades],\n        \"series\": [\n            {\n                \"key\": status,\n                \"name\": STATUS_CN[status],\n                \"data\": [\n                    int(((df[\"grade\"] == grade) & (df[\"employment_status\"] == status)).sum())\n                    for grade in grades\n                ],\n            }\n            for status in STATUS_ORDER\n        ],\n    }\n\n    major_rows = []\n    for major, group in df.groupby(\"major\"):\n        employed = group[group[\"employment_status\"] == \"employed\"]\n        placed = group[group[\"employment_status\"].isin([\"employed\", \"further_study\", \"flexible\"])]\n        salary_values = employed[\"salary_month\"].dropna()\n        relevant = employed[\"major_relevant\"].isin([\"high\", \"partial\"]).sum()\n        major_rows.append(\n            {\n                \"major\": major,\n                \"sample\": int(len(group)),\n                \"placement_rate\": _ratio(len(placed), len(group)),\n                \"employment_rate\": _ratio(len(employed), len(group)),\n                \"study_rate\": _ratio((group[\"employment_status\"] == \"further_study\").sum(), len(group)),\n                \"relevance_rate\": _ratio(relevant, len(employed)),\n                \"avg_salary\": _round(salary_values.mean(), 0) if len(salary_values) else 0,\n            }\n        )\n    major_rows.sort(key=lambda item: (-item[\"placement_rate\"], item[\"major\"]))\n\n    # 相关系数：数值化后的五个变量，pandas 按成对完整样本计算\n    placement_map = {item[\"major\"]: item[\"placement_rate\"] / 100 for item in major_rows}\n    corr_frame = pd.DataFrame(\n        {\n            \"届别\": df[\"grade\"].astype(float),\n            \"月薪\": df[\"salary_month\"],\n            \"对口程度\": df[\"major_relevant\"].map(RELEVANCE_RANK).astype(float),\n            \"专业落实率\": df[\"major\"].map(placement_map).astype(float),\n            \"是否升学\": (df[\"employment_status\"] == \"further_study\").astype(float),\n    # …（篇幅所限，完整实现见 backend/scripts/train_models.py）",
+    "features": "def build_cluster_matrix(pool: pd.DataFrame) -> tuple[np.ndarray, list[str]]:\n    \"\"\"构造聚类特征矩阵：薪资（未就业记 0）标准化 + 对口 + 是否升学 + 地区/行业 One-Hot。\"\"\"\n    salary_scaled = StandardScaler().fit_transform(\n        pool[\"salary_month\"].fillna(0.0).to_numpy().reshape(-1, 1)\n    )[:, 0]\n    relevance = pool[\"major_relevant\"].map(RELEVANCE_RANK).astype(float).fillna(0.0) / 2.0\n    study_flag = (pool[\"employment_status\"] == \"further_study\").astype(float)\n    region_dummies = pd.get_dummies(\n        pool[\"region\"].fillna(\"未就业/未知\"), prefix=\"region\", dtype=float\n    )\n    industry_dummies = pd.get_dummies(\n        pool[\"industry\"].fillna(\"未就业\"), prefix=\"industry\", dtype=float\n    )\n    matrix = np.column_stack(\n        [\n            salary_scaled,\n            relevance.to_numpy() * 0.6,\n            study_flag.to_numpy() * 0.9,\n            region_dummies.to_numpy() * 0.4,\n            industry_dummies.to_numpy() * 0.3,\n        ]\n    )\n    columns = [\n        \"薪资（标准化）\",\n        \"对口程度×0.6\",\n        \"升学标记×0.9\",\n        *region_dummies.columns,\n        *industry_dummies.columns,\n    ]\n    return matrix, columns",
+    "cluster": "def run_kmeans(df: pd.DataFrame) -> dict:\n    \"\"\"对全体毕业生做 K-Means 画像，K 由轮廓系数选择，并输出 PCA 投影与雷达图数据。\"\"\"\n    pool = df.copy()\n    matrix, feature_columns = build_cluster_matrix(pool)\n\n    selection = []\n    best = None\n    for k in range(2, 6):\n        model = KMeans(n_clusters=k, n_init=10, random_state=RANDOM_STATE)\n        labels = model.fit_predict(matrix)\n        score = silhouette_score(matrix, labels)\n        selection.append({\"k\": k, \"silhouette\": _round(score, 4)})\n        if best is None or score > best[\"silhouette\"]:\n            best = {\"k\": k, \"silhouette\": float(score), \"labels\": labels, \"model\": model}\n\n    pool[\"cluster\"] = best[\"labels\"]\n    pca = PCA(n_components=2, random_state=RANDOM_STATE)\n    coords = pca.fit_transform(matrix)\n    pool[\"pc1\"] = coords[:, 0]\n    pool[\"pc2\"] = coords[:, 1]\n\n    profiles = []\n    used_labels: set[str] = set()\n    max_salary = float(pool.loc[pool[\"employment_status\"] == \"employed\", \"salary_month\"].max())\n    for cluster_id, group in pool.groupby(\"cluster\"):\n        employed = group[group[\"employment_status\"] == \"employed\"]\n        salary_values = employed[\"salary_month\"].dropna()\n        industry_counts = group[\"industry\"].value_counts()\n        region_counts = group[\"region\"].value_counts()\n        top_industry = industry_counts.idxmax() if len(industry_counts) else \"未就业\"\n        top_region = region_counts.idxmax() if len(region_counts) else \"未就业/未知\"\n        profile = {\n            \"cluster\": int(cluster_id),\n            \"size\": int(len(group)),\n            \"ratio\": _ratio(len(group), len(pool)),\n            \"employment_ratio\": _ratio(\n                group[\"employment_status\"].isin([\"employed\", \"flexible\"]).sum(), len(group)\n            ),\n            \"flexible_ratio\": _ratio((group[\"employment_status\"] == \"flexible\").sum(), len(group)),\n            \"study_ratio\": _ratio((group[\"employment_status\"] == \"further_study\").sum(), len(group)),\n            \"unemployed_ratio\": _ratio((group[\"employment_status\"] == \"unemployed\").sum(), len(group)),\n            \"avg_salary\": _round(salary_values.mean(), 0) if len(salary_values) else 0,\n            \"median_salary\": _round(salary_values.median(), 0) if len(salary_values) else 0,\n            \"high_relevance_ratio\": _ratio(\n                group[\"major_relevant\"].isin([\"high\", \"partial\"]).sum(), len(group)\n            ),\n            \"province_ratio\": _ratio((group[\"region\"] == \"江西省内\").sum(), len(group)),\n            \"top_industry\": top_industry,\n            \"top_industry_ratio\": _ratio(industry_counts.iloc[0], len(group)) if len(industry_counts) else 0,\n            \"top_region\": top_region,\n        }\n        profile[\"label\"] = _cluster_label(profile, used_labels)\n        profiles.append(profile)\n    profiles.sort(key=lambda item: (-item[\"employment_ratio\"], -item[\"study_ratio\"]))\n\n    # 雷达图：5 个维度统一归一到 0–100\n    radar_dimensions = [\"就业率\", \"薪资水平\", \"专业对口\", \"留赣比例\", \"升学比例\"]\n    radar = [\n        {\n            \"cluster\": item[\"cluster\"],\n            \"label\": item[\"label\"],\n            \"values\": [\n                item[\"employment_ratio\"],\n                _ratio(item[\"avg_salary\"], max_salary) if max_salary else 0,\n                item[\"high_relevance_ratio\"],\n                item[\"province_ratio\"],\n                item[\"study_ratio\"],\n            ],\n        }\n        for item in profiles\n    ]\n\n    # PCA 散点：按簇分层抽样，总量控制在 620 以内；展示时加轻微抖动，避免同质样本完全重叠\n    points = []\n    per_cluster = max(40, 620 // max(len(profiles), 1))\n    rng_display = np.random.default_rng(RANDOM_STATE)\n    for cluster_id, group in pool.groupby(\"cluster\"):\n        sample = group.sample(min(len(group), per_cluster), random_state=RANDOM_STATE)\n        for _, row in sample.iterrows():\n            points.append(\n                {\n                    \"x\": _round(row[\"pc1\"] + rng_display.normal(0, 0.035), 3),\n                    \"y\": _round(row[\"pc2\"] + rng_display.normal(0, 0.035), 3),\n                    \"cluster\": int(cluster_id),\n                    \"salary\": int(row[\"salary_month\"]) if pd.notna(row[\"salary_month\"]) else 0,\n                    \"status\": STATUS_CN.get(row[\"employment_status\"], row[\"employment_status\"]),\n                }\n            )\n    # …（篇幅所限，完整实现见 backend/scripts/train_models.py）",
+    "salary": "def train_salary_models(df: pd.DataFrame) -> dict:\n    \"\"\"分类主任务：签约就业者薪资档位三分类（按样本三分位分档）。\"\"\"\n    pool = df[(df[\"employment_status\"] == \"employed\") & df[\"salary_month\"].notna()].copy()\n    pool[\"salary_level\"], bin_edges = pd.qcut(\n        pool[\"salary_month\"].astype(float), 3, labels=SALARY_LEVELS, retbins=True\n    )\n    pool[\"salary_level\"] = pool[\"salary_level\"].astype(str)\n    bin_edges = [int(round(value)) for value in bin_edges]\n\n    X = pd.concat(\n        [\n            pd.DataFrame({\"届别\": pool[\"grade\"].astype(float)}),\n            pd.get_dummies(pool[\"major\"], prefix=\"专业\", dtype=float),\n            pd.get_dummies(pool[\"region\"].fillna(\"其他地区\"), prefix=\"地区\", dtype=float),\n            pd.get_dummies(pool[\"industry\"].fillna(\"其他\"), prefix=\"行业\", dtype=float),\n            pd.DataFrame(\n                {\"对口程度\": pool[\"major_relevant\"].map(RELEVANCE_RANK).astype(float).fillna(0.0)}\n            ),\n        ],\n        axis=1,\n    )\n    labels = [label for label in SALARY_LEVELS if label in set(pool[\"salary_level\"])]\n    if len(labels) < 2:\n        return {\"task\": \"薪资档位三分类\", \"skipped\": True, \"reason\": \"薪资档位不足两类\"}\n    evaluation = _evaluate_models(X, pool[\"salary_level\"], labels)\n\n    # 用与评估一致的切分训练决策树，取训练集特征重要性\n    split = train_test_split(\n        X, pool[\"salary_level\"], test_size=0.2, stratify=pool[\"salary_level\"], random_state=RANDOM_STATE\n    )\n    fitted_tree = _model_zoo()[\"tree\"][2].fit(split[0], split[2]).named_steps[\"clf\"]\n    importance = sorted(\n        (\n            {\"name\": name, \"importance\": _round(value, 4)}\n            for name, value in zip(X.columns, fitted_tree.feature_importances_)\n        ),\n        key=lambda item: -item[\"importance\"],\n    )[:10]\n\n    distribution = [\n        {\n            \"label\": label,\n            \"count\": int((pool[\"salary_level\"] == label).sum()),\n            \"ratio\": _ratio((pool[\"salary_level\"] == label).sum(), len(pool)),\n        }\n        for label in labels\n    ]\n\n    return {\n        \"task\": \"薪资档位三分类\",\n        \"target\": \"签约就业者月薪按样本三分位分档（低薪档 / 中薪档 / 高薪档）\",\n        \"sample_size\": int(len(pool)),\n        \"feature_count\": int(X.shape[1]),\n        \"features\": list(X.columns),\n        \"labels\": labels,\n        \"label_names\": labels,\n        \"bin_edges\": bin_edges,\n        \"distribution\": distribution,\n        **evaluation,\n        \"feature_importance\": importance,\n        \"notes\": [\n            f\"分档边界取样本三分位：{bin_edges[0]} / {bin_edges[1]} / {bin_edges[2]} 元，避免固定阈值造成类别极端不平衡\",\n            \"样本限定为签约就业者，行业、地区、对口程度为就业后信息，用于解释薪资差异而非预测就业结果\",\n            \"特征重要性来自决策树 feature_importances_（基尼重要性），仅代表本模型内的相对贡献\",\n            \"5 折交叉验证在训练集内完成，测试集只用于最终评估；最佳模型按交叉验证 macro-F1 选择\",\n        ],\n    }",
+    "status": "def train_status_models(df: pd.DataFrame) -> dict:\n    \"\"\"分类对照任务：就业状态四分类，仅用入学侧特征（届别、专业），检验特征上限。\"\"\"\n    X = pd.concat(\n        [\n            pd.DataFrame({\"届别\": df[\"grade\"].astype(float)}),\n            pd.get_dummies(df[\"major\"], prefix=\"专业\", dtype=float),\n        ],\n        axis=1,\n    )\n    y = df[\"employment_status\"]\n    evaluation = _evaluate_models(X, y, STATUS_ORDER)\n    evaluation[\"confusion_matrix\"][\"label_names\"] = [\n        STATUS_CN[label] for label in STATUS_ORDER\n    ]\n\n    split = train_test_split(X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE)\n    fitted_tree = _model_zoo()[\"tree\"][2].fit(split[0], split[2]).named_steps[\"clf\"]\n    importance = sorted(\n        (\n            {\"name\": name, \"importance\": _round(value, 4)}\n            for name, value in zip(X.columns, fitted_tree.feature_importances_)\n        ),\n        key=lambda item: -item[\"importance\"],\n    )[:8]\n\n    return {\n        \"task\": \"就业状态四分类（对照）\",\n        \"target\": \"employment_status（签约就业 / 升学 / 灵活就业 / 未落实）\",\n        \"sample_size\": int(len(df)),\n        \"feature_count\": int(X.shape[1]),\n        \"features\": list(X.columns),\n        \"labels\": STATUS_ORDER,\n        \"label_names\": [STATUS_CN[label] for label in STATUS_ORDER],\n        **evaluation,\n        \"feature_importance\": importance,\n        \"notes\": [\n            \"仅使用届别与专业（One-Hot）作为特征，不使用行业、地区、薪资等就业结果侧字段，避免标签泄漏\",\n            \"专业间落实率仅相差约 3 个百分点，入学侧特征对四分类几乎无区分度，指标接近甚至低于多数类基线\",\n            \"该负结果本身是结论：个体就业状态更多取决于实习、技能、求职行为等未采集因素\",\n            \"5 折交叉验证在训练集内完成；类别不平衡，指标以 macro-F1 辅助判断\",\n        ],\n    }",
+    "association": "def mine_association_rules(\n    df: pd.DataFrame,\n    min_support: float = 0.05,\n    min_confidence: float = 0.55,\n    min_lift: float = 1.05,\n    max_len: int = 3,\n    top_n: int = 18,\n) -> dict:\n    \"\"\"以「专业—行业—地区—对口—薪资档」为事务项，挖掘满足阈值的强关联规则。\"\"\"\n    pool = df[\n        df[\"employment_status\"].isin([\"employed\", \"flexible\"])\n        & df[\"industry\"].notna()\n        & df[\"salary_month\"].notna()\n    ].copy()\n    pool[\"salary_level\"], _ = pd.qcut(\n        pool[\"salary_month\"].astype(float), 3, labels=SALARY_LEVELS, retbins=True\n    )\n    pool[\"salary_level\"] = pool[\"salary_level\"].astype(str)\n\n    transactions = [\n        {\n            f\"专业={row.major}\",\n            f\"行业={row.industry}\",\n            f\"地区={row.region or '其他地区'}\",\n            f\"对口={RELEVANCE_CN.get(row.major_relevant, '未标注')}\",\n            f\"薪资={row.salary_level}\",\n        }\n        for row in pool.itertuples()\n    ]\n    itemsets = _frequent_itemsets(transactions, min_support, max_len)\n\n    rules = []\n    for itemset, support in itemsets.items():\n        if len(itemset) < 2:\n            continue\n        for consequent in itemset:\n            antecedent = itemset - {consequent}\n            antecedent_support = itemsets.get(antecedent)\n            consequent_support = itemsets.get(frozenset([consequent]))\n            if not antecedent_support or not consequent_support:\n                continue\n            confidence = support / antecedent_support\n            if confidence < min_confidence:\n                continue\n            lift = confidence / consequent_support\n            if lift < min_lift:\n                continue\n            rules.append(\n                {\n                    \"antecedent\": sorted(antecedent),\n                    \"consequent\": consequent,\n                    \"support\": _round(support, 4),\n                    \"confidence\": _round(confidence, 4),\n                    \"lift\": _round(lift, 3),\n                }\n            )\n\n    rules.sort(key=lambda item: (-item[\"lift\"], -item[\"confidence\"]))\n    return {\n        \"sample_size\": int(len(pool)),\n        \"params\": {\n            \"min_support\": min_support,\n            \"min_confidence\": min_confidence,\n            \"min_lift\": min_lift,\n            \"max_itemset_len\": max_len,\n            \"top_n\": top_n,\n        },\n        \"transaction_fields\": [\"专业\", \"行业\", \"地区\", \"对口\", \"薪资档\"],\n        \"rule_count\": len(rules),\n        \"rules\": rules[:top_n],\n        \"note\": \"频繁项集由自实现 Apriori 逐层生成（支持度剪枝 + 子集剪枝），提升度 >1 表示正相关\",\n    }"
+  }
+}

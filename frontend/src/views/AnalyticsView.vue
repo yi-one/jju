@@ -18,6 +18,9 @@
         <el-button class="ghost-btn" size="small" :icon="TrendCharts" @click="router.push('/analytics/alumni')">
           往届就业
         </el-button>
+        <el-button class="ghost-btn" size="small" :icon="DataLine" @click="router.push('/analytics/algorithm')">
+          算法演示
+        </el-button>
         <el-button class="ghost-btn" size="small" :icon="Refresh" :loading="loading" @click="load">
           刷新
         </el-button>
@@ -142,7 +145,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import 'echarts-wordcloud'
-import { FullScreen, Refresh, TrendCharts } from '@element-plus/icons-vue'
+import { DataLine, FullScreen, Refresh, TrendCharts } from '@element-plus/icons-vue'
 import { getStatsDashboard } from '@/api/stats'
 
 const router = useRouter()

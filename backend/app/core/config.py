@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # 基础信息
     APP_NAME: str = "九江学院学生就业服务平台"
-    APP_VERSION: str = "V5"
+    APP_VERSION: str = "V6"
     API_PREFIX: str = "/api"
 
     # 安全

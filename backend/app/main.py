@@ -12,6 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api import (
     admin,
+    algorithm,
     alumni,
     applications,
     auth,
@@ -118,6 +119,7 @@ app.include_router(system.router, prefix=settings.API_PREFIX)
 app.include_router(overview.router, prefix=settings.API_PREFIX)
 app.include_router(stats.router, prefix=settings.API_PREFIX)
 app.include_router(alumni.router, prefix=settings.API_PREFIX)
+app.include_router(algorithm.router, prefix=settings.API_PREFIX)
 app.include_router(student.router, prefix=settings.API_PREFIX)
 app.include_router(resume.router, prefix=settings.API_PREFIX)
 app.include_router(recommend.router, prefix=settings.API_PREFIX)
