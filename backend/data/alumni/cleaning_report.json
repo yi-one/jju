@@ -1,0 +1,25 @@
+{
+  "raw_rows": 1836,
+  "clean_rows": 1800,
+  "duplicates_removed": 36,
+  "invalid_status_removed": 0,
+  "major_normalized": 13,
+  "city_normalized": 11,
+  "salary_outliers_fixed": 9,
+  "salary_missing_imputed": 12,
+  "status_counts": {
+    "employed": 982,
+    "further_study": 418,
+    "unemployed": 298,
+    "flexible": 102
+  },
+  "grade_counts": {
+    "2021": 360,
+    "2022": 360,
+    "2023": 360,
+    "2024": 360,
+    "2025": 360
+  },
+  "avg_salary": 6543.58,
+  "note": "模拟构造，仅用于课程演示；不含真实学生身份信息。"
+}

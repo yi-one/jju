@@ -1,0 +1,37 @@
+{
+  "batch": "ALUMNI-2026-12-01",
+  "random_seed": 20261201,
+  "grades": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "majors": [
+    "数据科学与大数据技术",
+    "计算机科学与技术",
+    "软件工程",
+    "网络工程",
+    "人工智能",
+    "信息管理与信息系统"
+  ],
+  "per_major_per_grade": 60,
+  "clean_rows": 1800,
+  "raw_rows": 1836,
+  "status_counts": {
+    "employed": 982,
+    "further_study": 418,
+    "unemployed": 298,
+    "flexible": 102
+  },
+  "dirty_counts": {
+    "salary": 12,
+    "city": 22,
+    "job_title": 22,
+    "major": 21,
+    "whitespace": 31,
+    "duplicated": 36
+  },
+  "note": "模拟构造，仅用于课程演示；不含真实学生身份信息。"
+}

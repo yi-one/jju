@@ -1,0 +1,26 @@
+[Unit]
+Description=JJU Employment Platform (FastAPI, campus demo)
+Documentation=file:///opt/jju-employment/deploy/部署手册.md
+After=network.target mysql.service redis-server.service
+Wants=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=jju
+Group=jju
+WorkingDirectory=/opt/jju-employment/backend
+EnvironmentFile=/opt/jju-employment/backend/.env
+ExecStart=/opt/jju-employment/backend/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8090 --workers 2 --proxy-headers
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=20
+# 基础加固：只允许写运行所需目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/jju-employment/backend/data /opt/jju-employment/backend/logs
+
+[Install]
+WantedBy=multi-user.target

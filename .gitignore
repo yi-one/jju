@@ -1,0 +1,28 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+
+# 本地数据与环境配置
+backend/data/*
+!backend/data/alumni/
+!backend/data/alumni/**
+!backend/data/resume_samples/
+!backend/data/resume_samples/**
+backend/data/resumes/
+backend/logs/
+backend/.env
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+
+# 部署与备份产物（保留模板，忽略真实配置）
+deploy/*.local
+*.zip
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
